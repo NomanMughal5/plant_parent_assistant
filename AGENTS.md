@@ -35,4 +35,3 @@ use the editor.
 - Keep care rules in pure TypeScript and test them separately; a soil check must not record watering.
 - Keep AI vision calls in authenticated server functions; never ship AI credentials to the browser.
 - Keep library species separate from owned plants; library information is reference material, not recorded measurements.
-- Map encyclopedia photos by species slug and show reusable-photo attribution on species detail pages so reference imagery stays species-specific and licensed.
