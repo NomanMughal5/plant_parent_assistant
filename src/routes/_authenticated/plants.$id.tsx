@@ -12,9 +12,10 @@ import {
   Thermometer,
   Wind,
 } from "lucide-react";
-import { Area, AreaChart, ResponsiveContainer, Tooltip, XAxis } from "recharts";
+import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import meadowGrassJpg from "@/assets/meadow-grass.jpg";
 import { collectionQuery, logActivity, uploadPhoto } from "@/lib/plant-data";
 import { findSpecies } from "@/lib/species";
 import { fileToDataUrl } from "@/lib/image";
@@ -122,7 +123,14 @@ function PlantPage() {
 
   return (
     <div className="bg-botanical-atmosphere surface-light relative -mt-16 min-h-screen overflow-hidden pt-24">
-      <div className="relative mx-auto grid max-w-[1440px] gap-6 px-4 pb-24 md:px-8 lg:grid-cols-[1fr_1.05fr]">
+      {/* Decorative botanical glassmorphic backdrop layers */}
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+        <div className="absolute -left-24 top-20 h-96 w-96 rounded-full bg-botanic/25 blur-3xl" />
+        <div className="absolute right-[-8%] top-12 h-[420px] w-[420px] rounded-full bg-lime/18 blur-3xl" />
+        <div className="absolute bottom-24 left-1/3 h-80 w-80 rounded-full bg-white/45 blur-3xl" />
+      </div>
+
+      <div className="relative mx-auto grid max-w-[1440px] gap-6 px-4 pb-16 md:px-8 lg:grid-cols-[1fr_1.05fr]">
         {/* Left: Botanical Specimen Visualization + Hotspots */}
         <div className="relative flex flex-col items-center">
           <div className="text-center">
@@ -240,14 +248,20 @@ function PlantPage() {
             </p>
           </section>
 
-          {/* Growth Card */}
-          <section className="rounded-[24px] bg-lime p-5 text-lime-foreground shadow-lime">
+          {/* Growth Card (Gradient Area Graph Style) */}
+          <section
+            className="relative overflow-hidden rounded-[24px] border border-white/60 p-5 text-lime-foreground shadow-lime"
+            style={{
+              background:
+                "linear-gradient(155deg, rgba(212, 249, 128, 0.96) 0%, rgba(198, 255, 0, 0.88) 52%, rgba(162, 206, 98, 0.86) 100%)",
+            }}
+          >
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-semibold">Growth</h3>
               <select
                 value={period}
                 onChange={(e) => setPeriod(e.target.value as "week" | "month" | "year")}
-                className="rounded-full bg-black/10 px-2.5 py-1 text-[11px] font-medium outline-none"
+                className="rounded-full bg-black/10 px-2.5 py-1 text-[11px] font-medium text-[#111411] outline-none"
               >
                 <option value="week">Week</option>
                 <option value="month">Month</option>
@@ -256,25 +270,48 @@ function PlantPage() {
             </div>
             {chart.length ? (
               <>
-                <p className="mt-2 font-display text-3xl font-semibold tabular-nums">
+                <p className="mt-2 font-display text-3xl font-semibold tabular-nums text-[#111411]">
                   {displayHeight(chart.at(-1)?.h ?? 0, data.settings?.length_unit ?? "cm")}
                 </p>
-                <div className="mt-1 h-28">
+                <div className="mt-2 h-32">
                   <ResponsiveContainer>
-                    <AreaChart data={chart}>
+                    <AreaChart data={chart} margin={{ top: 6, right: 6, left: 6, bottom: 0 }}>
+                      <defs>
+                        <linearGradient id="growthGradientFill" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="#14532D" stopOpacity={0.48} />
+                          <stop offset="55%" stopColor="#166534" stopOpacity={0.22} />
+                          <stop offset="100%" stopColor="#C6FF00" stopOpacity={0.02} />
+                        </linearGradient>
+                        <linearGradient id="growthGradientStroke" x1="0" y1="0" x2="1" y2="0">
+                          <stop offset="0%" stopColor="#1E3A1E" />
+                          <stop offset="100%" stopColor="#0F2912" />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(17,20,17,0.08)" vertical={false} />
+                      <YAxis hide domain={["dataMin - 2", "dataMax + 2"]} />
                       <XAxis
                         dataKey="d"
-                        tick={{ fontSize: 10 }}
+                        tick={{ fill: "#111411", fontSize: 10, opacity: 0.7 }}
                         axisLine={false}
                         tickLine={false}
                       />
-                      <Tooltip />
+                      <Tooltip
+                        contentStyle={{
+                          background: "rgba(255, 255, 255, 0.92)",
+                          border: "1px solid rgba(17,20,17,0.12)",
+                          borderRadius: 14,
+                          fontSize: 11,
+                          color: "#111411",
+                        }}
+                      />
                       <Area
+                        type="monotone"
                         dataKey="h"
-                        stroke="#111411"
-                        fill="#111411"
-                        fillOpacity={0.14}
-                        strokeWidth={2}
+                        stroke="url(#growthGradientStroke)"
+                        fill="url(#growthGradientFill)"
+                        strokeWidth={2.5}
+                        dot={{ r: 3, fill: "#111411", strokeWidth: 0 }}
+                        activeDot={{ r: 5, fill: "#111411", stroke: "#FFFFFF", strokeWidth: 2 }}
                       />
                     </AreaChart>
                   </ResponsiveContainer>
@@ -287,10 +324,10 @@ function PlantPage() {
             )}
           </section>
 
-          {/* Smart Analysis (Dark Glass Contrast Card) */}
-          <section className="glass rounded-[24px] p-5 text-foreground md:col-span-2">
+          {/* Smart Analysis (Matched Light Frosted Glass Style) */}
+          <section className="glass-light rounded-[24px] p-5 text-paper-foreground md:col-span-2">
             <div className="flex items-center justify-between gap-3">
-              <h3 className="text-sm font-semibold">Smart analysis</h3>
+              <h3 className="text-sm font-semibold text-paper-foreground">Smart analysis</h3>
               <Button asChild size="sm">
                 <Link to="/scanner">
                   <ScanLine className="size-3.5" /> Scan again
@@ -299,39 +336,39 @@ function PlantPage() {
             </div>
             {sr ? (
               <div className="mt-3.5 grid gap-3 text-xs md:grid-cols-3">
-                <div className="rounded-2xl bg-white/5 p-3">
-                  <p className="mb-1.5 font-semibold text-lime">Observed</p>
-                  {sr.observations.map((x) => (
-                    <p key={x} className="text-white/80">
-                      • {x}
-                    </p>
-                  ))}
+                <div className="rounded-2xl border border-black/8 bg-white/65 p-3.5">
+                  <p className="mb-1.5 font-semibold text-[#3C6E14]">Observed</p>
+                  <div className="space-y-1 text-paper-foreground/85">
+                    {sr.observations.map((x) => (
+                      <p key={x}>• {x}</p>
+                    ))}
+                  </div>
                 </div>
-                <div className="rounded-2xl bg-white/5 p-3">
-                  <p className="mb-1.5 font-semibold text-amber">Possible causes</p>
-                  {sr.possible_causes.map((x) => (
-                    <p key={x} className="text-white/80">
-                      • {x}
-                    </p>
-                  ))}
+                <div className="rounded-2xl border border-black/8 bg-white/65 p-3.5">
+                  <p className="mb-1.5 font-semibold text-[#9C5B00]">Possible causes</p>
+                  <div className="space-y-1 text-paper-foreground/85">
+                    {sr.possible_causes.map((x) => (
+                      <p key={x}>• {x}</p>
+                    ))}
+                  </div>
                 </div>
-                <div className="rounded-2xl bg-white/5 p-3">
-                  <p className="mb-1.5 font-semibold text-emerald">Recommended actions</p>
-                  {sr.actions.map((x) => (
-                    <p key={x} className="text-white/80">
-                      • {x}
-                    </p>
-                  ))}
+                <div className="rounded-2xl border border-black/8 bg-white/65 p-3.5">
+                  <p className="mb-1.5 font-semibold text-[#157347]">Recommended actions</p>
+                  <div className="space-y-1 text-paper-foreground/85">
+                    {sr.actions.map((x) => (
+                      <p key={x}>• {x}</p>
+                    ))}
+                  </div>
                 </div>
                 {sr.confidence != null && (
-                  <p className="text-[11px] text-white/60 md:col-span-3">
+                  <p className="text-[11px] text-muted-foreground md:col-span-3">
                     AI estimate confidence: {Math.round(sr.confidence * 100)}% — informational
                     assessment, not a guaranteed diagnosis.
                   </p>
                 )}
               </div>
             ) : (
-              <p className="mt-3 text-xs text-white/70">
+              <p className="mt-3 text-xs text-muted-foreground">
                 Run a botanical health scan to view AI observations and recommendations here.
               </p>
             )}
@@ -437,7 +474,7 @@ function PlantPage() {
               <TabsTrigger
                 key={t}
                 value={t}
-                className="rounded-full capitalize text-paper-foreground data-[state=active]:bg-ink data-[state=active]:text-foreground"
+                className="rounded-full capitalize text-[#252B26] hover:text-[#111411] data-[state=active]:bg-[#111411] data-[state=active]:text-[#F5F7F2]"
               >
                 {t}
               </TabsTrigger>
@@ -549,6 +586,20 @@ function PlantPage() {
             </TabsContent>
           </div>
         </Tabs>
+      </div>
+
+      {/* Low-profile sunlit meadow grass foreground strip */}
+      <div className="pointer-events-none relative mx-auto w-full overflow-hidden">
+        <img
+          src={meadowGrassJpg}
+          alt=""
+          aria-hidden="true"
+          className="h-24 w-full object-cover object-bottom opacity-95 sm:h-28"
+          style={{
+            maskImage: "linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.9) 46%, #000 100%)",
+            WebkitMaskImage: "linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.9) 46%, #000 100%)",
+          }}
+        />
       </div>
     </div>
   );

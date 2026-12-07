@@ -142,14 +142,18 @@ export function Ring({
           className="transition-[stroke-dasharray] duration-700 ease-out"
         />
       </svg>
-      <div className="absolute inset-0 flex flex-col items-center justify-center leading-none">
+      <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-2 text-center leading-none">
         <span
-          className={`font-display font-semibold tabular-nums ${size >= 110 ? "text-2xl" : size >= 64 ? "text-sm" : "text-xs"}`}
+          className={`font-display font-semibold tabular-nums ${size >= 110 ? "text-2xl" : size >= 84 ? "text-base" : "text-xs"}`}
         >
           {clamped}%
         </span>
         {label && (
-          <span className="mt-0.5 text-[8px] uppercase tracking-wider text-muted-foreground">
+          <span
+            className={`mt-1 max-w-full truncate uppercase tracking-wider text-white/65 ${
+              size >= 84 ? "text-[8.5px]" : "text-[7px]"
+            }`}
+          >
             {label}
           </span>
         )}
@@ -241,6 +245,7 @@ export function PlantCard({
   actions?: ReactNode;
 }) {
   const sp = findSpecies(plant.scientific_name) ?? findSpecies(plant.common_name);
+  const isDemo = plant.id.startsWith("demo-");
   const progress =
     careRate ??
     (plant.health === "healthy"
@@ -250,6 +255,11 @@ export function PlantCard({
         : plant.health === "attention"
           ? 38
           : 50);
+
+  const targetLink =
+    isDemo && sp
+      ? ({ to: "/encyclopedia/$slug", params: { slug: sp.slug } } as const)
+      : ({ to: "/plants/$id", params: { id: plant.id } } as const);
 
   return (
     <article className="glass-card-dark group relative flex flex-col overflow-hidden rounded-[22px] p-3.5 transition-all duration-300 hover:-translate-y-0.5 hover:border-white/20">
@@ -271,7 +281,7 @@ export function PlantCard({
           className="absolute right-2.5 top-2.5 size-8 rounded-full bg-black/45 backdrop-blur-md hover:bg-lime hover:text-lime-foreground"
           title="Open plant"
         >
-          <Link to="/plants/$id" params={{ id: plant.id }} aria-label={`Open ${plant.nickname}`}>
+          <Link {...targetLink} aria-label={`Open ${plant.nickname}`}>
             <ArrowUpRight className="size-3.5" />
           </Link>
         </Button>
@@ -280,8 +290,7 @@ export function PlantCard({
       <div className="mt-3 flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <Link
-            to="/plants/$id"
-            params={{ id: plant.id }}
+            {...targetLink}
             className="block truncate font-display text-base font-semibold hover:text-lime"
           >
             {plant.nickname}

@@ -26,6 +26,7 @@ function Scanner() {
   const [images, setImages] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
+  const [scanError, setScanError] = useState<string | null>(null);
   const [target, setTarget] = useState("");
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
@@ -75,10 +76,13 @@ function Scanner() {
   async function scan() {
     setBusy(true);
     setResult(null);
+    setScanError(null);
     try {
       setResult(await run({ data: { mode, images } }));
     } catch (e) {
-      toast.error((e as Error).message || "Analysis failed");
+      const msg = (e as Error).message || "Analysis failed";
+      setScanError(msg);
+      toast.error(msg);
     } finally {
       setBusy(false);
     }
@@ -235,7 +239,10 @@ function Scanner() {
                 accept="image/*"
                 multiple
                 className="hidden"
-                onChange={(e) => add(e.target.files)}
+                onChange={(e) => {
+                  add(e.target.files);
+                  e.target.value = "";
+                }}
               />
             </label>
             {live ? (
@@ -272,6 +279,11 @@ function Scanner() {
               {[1, 2, 3, 4].map((i) => (
                 <div key={i} className="h-12 animate-pulse rounded-2xl bg-white/8" />
               ))}
+            </div>
+          ) : scanError ? (
+            <div className="rounded-2xl border border-rose/30 bg-rose/10 p-4 text-xs text-foreground">
+              <p className="font-semibold text-rose">Scan could not be completed</p>
+              <p className="mt-1 text-foreground/85">{scanError}</p>
             </div>
           ) : !result ? (
             <div className="rounded-2xl bg-white/5 p-5 text-xs leading-relaxed text-muted-foreground">
