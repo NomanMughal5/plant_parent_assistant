@@ -1,10 +1,10 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Eye, EyeOff, Sprout } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
-import { instantSignUp } from '@/lib/auth.functions';
+import { instantSignUp, preflightOAuthUrl } from '@/lib/auth.functions';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { meta } from '@/components/app/primitives';
@@ -20,19 +20,58 @@ export const Route = createFileRoute('/auth')({
 function AuthPage() {
   const nav = useNavigate();
   const runInstantSignUp = useServerFn(instantSignUp);
+  const runPreflightOAuth = useServerFn(preflightOAuthUrl);
   const [mode, setMode] = useState<'in' | 'up'>('in');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [oauthNotice, setOauthNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    supabase.auth.getSession().then(({ data }) => {
+      if (active && data.session) nav({ to: '/dashboard', replace: true });
+    });
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (active && session) nav({ to: '/dashboard', replace: true });
+    });
+    return () => {
+      active = false;
+      listener.subscription.unsubscribe();
+    };
+  }, [nav]);
 
   async function social(provider: 'google' | 'lovable') {
-    const isLocal =
-      typeof window !== 'undefined' &&
-      (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+    setOauthNotice(null);
+    const host = typeof window !== 'undefined' ? window.location.hostname : '';
+    const isLovableHost = ['lovable.app', 'lovableproject.com', 'lovableproject-dev.com', 'gpt-eng.com', 'gptengineer.run'].some(
+      (z) => host === z || host.endsWith('.' + z),
+    );
 
-    if (provider === 'google' && isLocal) {
+    if (isLovableHost) {
+      const result = await lovable.auth.signInWithOAuth(provider, {
+        redirect_uri: `${window.location.origin}/dashboard`,
+      });
+      if (result.error) {
+        toast.error(result.error.message);
+        return;
+      }
+      if (!result.redirected) nav({ to: '/dashboard', replace: true });
+      return;
+    }
+
+    if (provider === 'lovable') {
+      const msg =
+        'Lovable Account OAuth only runs on your published Lovable domain (*.lovable.app). On localhost or custom hosting, sign in with Email & Password or configure Google OAuth on your Supabase project.';
+      setOauthNotice(msg);
+      toast.info('Lovable OAuth is only active on Lovable-hosted domains.');
+      return;
+    }
+
+    setBusy(true);
+    try {
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
@@ -41,31 +80,26 @@ function AuthPage() {
         },
       });
       if (error || !data?.url) {
-        toast.error(
-          error?.message ||
-            'Google OAuth is not enabled on this Supabase project yet. Use Email & Password to sign in.',
-        );
+        const msg = error?.message || 'Google OAuth could not be initialized on this Supabase project.';
+        setOauthNotice(msg);
+        toast.error(msg);
         return;
       }
+
+      const check = await runPreflightOAuth({ data: { url: data.url } });
+      if (!check.ok) {
+        const friendly = check.message.includes('missing OAuth secret')
+          ? 'Google OAuth client secret is not configured in Supabase Auth for this project yet. Add Google Client ID & Secret in Supabase Authentication → Providers (or connect your own Supabase URL/key in .env), or sign in with Email & Password.'
+          : check.message;
+        setOauthNotice(friendly);
+        toast.error('Google OAuth is not configured on this Supabase project yet.');
+        return;
+      }
+
       window.location.assign(data.url);
-      return;
+    } finally {
+      setBusy(false);
     }
-
-    if (isLocal) {
-      toast.info(
-        'Lovable Cloud OAuth only runs on your published Lovable URL. Please sign in or create an account with Email & Password here.',
-      );
-      return;
-    }
-
-    const result = await lovable.auth.signInWithOAuth(provider, {
-      redirect_uri: `${window.location.origin}/dashboard`,
-    });
-    if (result.error) {
-      toast.error(result.error.message);
-      return;
-    }
-    if (!result.redirected) nav({ to: '/dashboard', replace: true });
   }
 
   async function resetPassword() {
@@ -277,7 +311,7 @@ function AuthPage() {
             </div>
 
             <div className="grid grid-cols-2 gap-3">
-              <Button variant="glass" type="button" className="h-10 w-full text-xs" onClick={() => social('google')}>
+              <Button variant="glass" type="button" disabled={busy} className="h-10 w-full text-xs" onClick={() => social('google')}>
                 <svg aria-hidden="true" viewBox="0 0 24 24" className="size-4">
                   <path
                     fill="#4285F4"
@@ -298,11 +332,17 @@ function AuthPage() {
                 </svg>
                 Google
               </Button>
-              <Button variant="glass" type="button" className="h-10 w-full text-xs" onClick={() => social('lovable')}>
+              <Button variant="glass" type="button" disabled={busy} className="h-10 w-full text-xs" onClick={() => social('lovable')}>
                 <LovableMark />
                 Lovable
               </Button>
             </div>
+
+            {oauthNotice && (
+              <div className="mt-4 rounded-xl border border-amber/35 bg-amber/10 px-3.5 py-2.5 text-[11px] leading-relaxed text-amber">
+                {oauthNotice}
+              </div>
+            )}
 
             <p className="mt-6 text-center text-xs text-muted-foreground">
               {mode === 'in' ? "Don't have an account? " : 'Already have an account? '}
